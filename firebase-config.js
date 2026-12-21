@@ -1,10 +1,10 @@
-// Paste your Firebase Web App config values from Firebase Console > Project settings > General > Your apps > Web app.
-// Firebase browser config is not a service-account key. NEVER paste private service-account credentials here.
+// Firebase Web App config
 export const firebaseConfig = {
-  apiKey: "PASTE_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_WEB_APP_ID"
+  apiKey: "AIzaSyBDH1QCqvrjPLk3X-KWDZEGaDyu1JfzwbA",
+  authDomain: "myotap-34f6e.firebaseapp.com",
+  projectId: "myotap-34f6e",
+  storageBucket: "myotap-34f6e.firebasestorage.app",
+  messagingSenderId: "304246969267",
+  appId: "1:304246969267:web:680258ab44a8c46c71f1c6",
+  measurementId: "G-M8HQPM1RZ6"
 };
