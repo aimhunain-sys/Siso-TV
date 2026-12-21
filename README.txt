@@ -1,22 +1,11 @@
-SISO TV v2 — Firebase-ready web prototype
-
-Includes:
-- Black/red premium mobile OTT UI
-- Email/password login and Google login code using Firebase Web SDK
-- Firestore reads from a `series` collection
-- videoUrl/posterUrl fields supported in series documents
-- Example restrictive Firestore rules
-
-IMPORTANT:
-1) This is a web prototype, not a signed Android APK or finished commercial streaming app.
-2) Open firebase-config.js and paste your own complete Web app config from Firebase Console > Project settings > General > Siso TV Web > Config.
-   The apiKey, appId and measurementId are deliberately placeholders because the screenshot did not show all values clearly.
-3) Host this folder on Firebase Hosting or another HTTPS host. ES module imports will not work by opening index.html directly as a local file.
-4) In Firebase Authentication > Settings > Authorized domains, add the actual hosting domain.
-5) Enable Email/Password and Google sign-in in Firebase Authentication.
-6) Create Firestore collection `series`. Example document fields:
-   title (string), meta (string), posterUrl (string), videoUrl (string), published (boolean), trending (boolean), createdAt (timestamp)
-7) The example rules block writes. A secure admin panel requires verified admin permissions/custom claims or a trusted backend. Do not make Firestore open to everyone.
-8) Use only content you own or have licensed. No explicit pornography. Geo restrictions are not foolproof against VPNs.
-
-Firebase config is client app configuration, not a service-account private key. Never upload service-account JSON or passwords into this project.
+SISO TV Firebase-ready v3 (web app source)
+This is a web prototype, not a signed Android APK or complete commercial OTT service.
+Included: responsive premium UI, email/password Firebase Auth, Firestore series listing, admin add-series scaffold, search, local My List, video player modal, premium locked placeholder.
+Firebase config file must be filled with your own Web App config. Firebase Auth Email/Password must be enabled.
+Admin setup:
+1) Create/sign in an account from Profile.
+2) In Firebase Console > Authentication > Users, copy that user's UID.
+3) Put UID into ADMIN_UIDS array in app.js.
+4) In Firestore Rules publish firestore.rules after replacing REPLACE_WITH_ADMIN_UID with the same UID.
+5) Deploy files to GitHub Pages. Refresh after commit.
+Note: public read of series metadata is allowed by sample rules. Admin writes restricted to one UID. For actual paid subscription, verify payments server-side using a trusted backend/Cloud Functions; do not unlock premium based only on browser data. Video URLs should point to licensed content and a streaming host supporting playback/CORS. IP country restrictions are not absolute; VPN can evade them. Do not publish explicit pornographic content on Google Play.

@@ -1,38 +1,39 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import { getFirestore, collection, getDocs, addDoc, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import { getFirestore, collection, getDocs, addDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
-const demoShows=[
- {title:"Raat Ke Raaz",meta:"Romance / Suspense • Demo",tag:"LATEST"},
- {title:"Dil Ki Dastaan",meta:"Season 1 • Demo episodes",tag:"SISO ORIGINAL"},
- {title:"Ishq Ka Safar",meta:"Romance • Short Series",tag:"TRENDING"},
- {title:"Aakhri Mulakaat",meta:"Drama • Demo",tag:"NEW"},
- {title:"Khamoshiyan",meta:"Mystery • Demo",tag:"POPULAR"},
- {title:"Doosri Duniya",meta:"Romance • Demo",tag:"NEW"}
+// Add your own Firebase Auth UID(s) here after creating an account. Keep admin access limited.
+const ADMIN_UIDS = [];
+const app = initializeApp(firebasebaseConfigSafe());
+const auth = getAuth(app);
+const db = getFirestore(app);
+function firebaseConfigSafe(){return firebaseConfig;}
+
+const sample=[
+ {id:"demo1",title:"Raat Ke Raaz",desc:"Mohabbat, raaz aur ek aisa faisla jo sab kuch badal de.",tag:"LATEST",videoUrl:"https://www.w3schools.com/html/mov_bbb.mp4",posterUrl:"",premium:false},
+ {id:"demo2",title:"Dil Ki Dastaan",desc:"Ek dil, do raaste aur ankahee kahani.",tag:"TRENDING",videoUrl:"",posterUrl:"",premium:false},
+ {id:"demo3",title:"Ishq Ka Safar",desc:"Romance aur suspense se bhari kahani.",tag:"WEB SERIES",videoUrl:"",posterUrl:"",premium:false},
+ {id:"demo4",title:"Aakhri Raat",desc:"Har raaz ke peeche ek sach hota hai.",tag:"LATEST",videoUrl:"",posterUrl:"",premium:false}
 ];
-let app,auth,db,allShows=demoShows;
-const saved=JSON.parse(localStorage.getItem("sisoList")||"[]");
-const progress=JSON.parse(localStorage.getItem("sisoProgress")||"[]");
-const toast=(m)=>{let t=document.getElementById("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)};
-function card(s){return `<article class="card" data-title="${safe(s.title)}"><div class="poster" ${s.posterUrl?`style="background-image:linear-gradient(0deg,#111,transparent),url('${safe(s.posterUrl)}');background-size:cover;background-position:center"`:''}><span class="poster-title">${safe(s.title)}</span></div><div class="card-name">${safe(s.title)}</div><div class="card-meta">${safe(s.meta||s.description||'Siso TV Series')}</div></article>`}
-function safe(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function fill(id,items){let el=document.getElementById(id);el.innerHTML=items.map(card).join('');el.querySelectorAll('.card').forEach(c=>c.addEventListener('click',()=>openPlayer(c.dataset.title)));}
-function render(){fill('latestCards',allShows.slice(0,4));fill('trendingCards',allShows.filter(s=>s.trending).concat(allShows).slice(0,4));fill('seriesCards',allShows);fill('continueCards',progress.length?progress.map(t=>allShows.find(s=>s.title===t)||{title:t,meta:'Continue watching'}):allShows.slice(1,3));}
-function openPlayer(title){let s=allShows.find(x=>x.title===title);document.getElementById('playerTitle').textContent=title;let screen=document.querySelector('.player-screen');if(s?.videoUrl){screen.innerHTML=`<video controls playsinline style="width:100%;height:100%;background:#000" src="${safe(s.videoUrl)}"></video>`;}else{screen.innerHTML='<div class="play-symbol">▶</div><p>Is title ka video link admin panel se add hoga.</p>';}document.getElementById('playerDialog').showModal();if(!progress.includes(title)){progress.unshift(title);localStorage.setItem('sisoProgress',JSON.stringify(progress.slice(0,5)));}}
-async function loadShows(){try{const snap=await getDocs(query(collection(db,'series'),orderBy('createdAt','desc')));const cloud=snap.docs.map(d=>({id:d.id,...d.data()}));if(cloud.length)allShows=cloud;render();}catch(e){console.warn(e);render();toast('Demo titles show ho rahe hain. Firestore rules/setup baad mein verify karein.');}}
-function authUi(user){document.getElementById('userStatus').textContent=user?`Logged in: ${user.email||'Google account'}`:'Guest mode';document.getElementById('loginBtn').textContent=user?'Sign out':'Login / Sign up';}
-async function init(){if(firebaseConfig.apiKey.startsWith('PASTE_')){render();toast('Firebase config file mein apni Web config paste karni hai.');return;}try{app=initializeApp(firebaseConfig);auth=getAuth(app);db=getFirestore(app);onAuthStateChanged(auth,u=>authUi(u));await loadShows();}catch(e){console.error(e);render();toast('Firebase config check karein.');}}
+let shows=[...sample],saved=JSON.parse(localStorage.getItem("sisoMyList")||"[]"),user=null;
+const $=id=>document.getElementById(id);
+function card(s){return `<article class="series-card" data-id="${s.id}"><div class="poster" style="${s.posterUrl?`background-image:linear-gradient(#0002,#0006),url('${s.posterUrl}')`:''}">${s.premium?"🔒":"SISO"}</div><div class="card-info"><b>${s.title}</b><small>${s.desc||"Siso TV Original"}</small>${s.premium?'<span class="locked">PREMIUM</span>':''}</div></article>`}
+function render(){for(const [id,tag] of [["latest","LATEST"],["trending","TRENDING"],["webseries","WEB SERIES"]])$(id).innerHTML=shows.filter(s=>s.tag===tag).map(card).join("")||'<div class="empty">No titles added yet.</div>'; $("myList").innerHTML=saved.length?shows.filter(s=>saved.includes(s.id)).map(card).join(""):'<div class="empty">Your saved series will appear here.</div>';wireCards();}
+function wireCards(){document.querySelectorAll(".series-card").forEach(c=>c.onclick=()=>play(c.dataset.id));}
+function play(id){const s=shows.find(x=>x.id===id)||shows[0];if(s.premium){alert("Premium episode access will be enabled after subscription/payment setup.");return;}$("playerTitle").textContent=s.title;$("playerModal").classList.remove("hidden");$("videoPlayer").src=s.videoUrl||"";$("playerNote").textContent=s.videoUrl?"Video source loaded.":"Admin has not added a video URL yet."; }
+function close(id){$(id).classList.add("hidden");}
+function toggleList(id){saved=saved.includes(id)?saved.filter(x=>x!==id):[...saved,id];localStorage.setItem("sisoMyList",JSON.stringify(saved));render();alert(saved.includes(id)?"Added to My List":"Removed from My List");}
+$("playFeatured").onclick=()=>play("demo1");$("addFeatured").onclick=()=>toggleList("demo1");
+$("playerClose").onclick=()=>{close("playerModal");$("videoPlayer").pause();$("videoPlayer").src="";};
+$("profileOpen").onclick=()=> $("profileModal").classList.remove("hidden");$("profileClose").onclick=()=>close("profileModal");$("adminClose").onclick=()=>close("adminModal");
+$("searchOpen").onclick=()=>{$("searchBar").classList.toggle("hidden");$("searchInput").focus()};$("searchClose").onclick=()=>{$("searchBar").classList.add("hidden");$("searchInput").value="";render();};
+$("searchInput").oninput=e=>{let q=e.target.value.toLowerCase();$("latest").innerHTML=shows.filter(s=>s.title.toLowerCase().includes(q)).map(card).join("")||'<div class="empty">No results found.</div>';wireCards();};
+document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-nav]").forEach(x=>x.classList.remove("active"));b.classList.add("active");if(b.dataset.nav==="search"){$("searchBar").classList.remove("hidden");$("searchInput").focus()}else if(b.dataset.nav==="list")$("myListSection").scrollIntoView({behavior:"smooth"});else if(b.dataset.nav==="profile")$("profileModal").classList.remove("hidden");else window.scrollTo({top:0,behavior:"smooth"});});
+async function authAction(mode){$("authMsg").textContent="Working…";try{let email=$("email").value.trim(),pass=$("password").value;if(!email||pass.length<6)throw new Error("Email aur kam az kam 6-character password enter karein.");user=mode==="signup"?await createUserWithEmailAndPassword(auth,email,pass):await signInWithEmailAndPassword(auth,email,pass);$("authMsg").textContent="Account ready."; }catch(e){$("authMsg").textContent=e.message;}}
+$("loginBtn").onclick=()=>authAction("login");$("signupBtn").onclick=()=>authAction("signup");$("logoutBtn").onclick=()=>signOut(auth);
+onAuthStateChanged(auth,async u=>{user=u;$("userLabel").textContent=u?(u.email||"Signed in"):"Guest mode";$("authStatus").textContent=u?`Signed in: ${u.email}`:"Sign in or create an account."; $("logoutBtn").classList.toggle("hidden",!u);$("adminOpen").classList.toggle("hidden",!(u&&ADMIN_UIDS.includes(u.uid)));if(u)await loadTitles();});
+async function loadTitles(){try{const snap=await getDocs(query(collection(db,"series"),orderBy("createdAt","desc")));if(!snap.empty){shows=snap.docs.map(d=>({id:d.id,...d.data()}));render();}}catch(e){console.warn("Firestore load skipped:",e.message);}}
+$("adminOpen").onclick=()=>{close("profileModal");$("adminModal").classList.remove("hidden")};
+$("addSeries").onclick=async()=>{if(!user||!ADMIN_UIDS.includes(user.uid)){$("adminMessage").textContent="Admin permission nahi hai.";return;}let title=$("newTitle").value.trim();if(!title){$("adminMessage").textContent="Series title zaroor likhein.";return;}const item={title,desc:$("newDesc").value,posterUrl:$("newPoster").value,videoUrl:$("newVideo").value,tag:$("newTag").value,premium:$("newPremium").checked,createdAt:serverTimestamp(),createdBy:user.uid};try{await addDoc(collection(db,"series"),item);$("adminMessage").textContent="Series Firebase database mein publish ho gayi.";await loadTitles();}catch(e){$("adminMessage").textContent="Firebase error: "+e.message;}};
 render();
-document.getElementById('playFeatured').onclick=()=>openPlayer('Raat Ke Raaz');
-document.getElementById('closePlayer').onclick=()=>document.getElementById('playerDialog').close();
-document.getElementById('addFeatured').onclick=()=>{if(!saved.includes('Raat Ke Raaz'))saved.push('Raat Ke Raaz');localStorage.setItem('sisoList',JSON.stringify(saved));toast('Raat Ke Raaz My List mein add ho gaya');};
-document.getElementById('searchToggle').onclick=()=>document.getElementById('searchPanel').classList.toggle('hidden');
-document.getElementById('searchInput').addEventListener('input',e=>fill('latestCards',allShows.filter(s=>s.title.toLowerCase().includes(e.target.value.toLowerCase()))));
-document.querySelectorAll('.nav-item').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(b.dataset.tab==='search')document.getElementById('searchPanel').classList.remove('hidden');if(b.dataset.tab==='list'){fill('latestCards',allShows.filter(s=>saved.includes(s.title)));toast('My List — saved titles');window.scrollTo({top:0,behavior:'smooth'});}if(b.dataset.tab==='profile')document.getElementById('profileDialog').showModal();if(b.dataset.tab==='home')window.scrollTo({top:0,behavior:'smooth'});});
-document.getElementById('loginBtn').onclick=async()=>{if(!auth){toast('Firebase config pehle set karein.');return;}if(auth.currentUser){await signOut(auth);toast('Signed out');return;}document.getElementById('authDialog').showModal();};
-document.getElementById('emailLogin').onclick=async()=>{try{await signInWithEmailAndPassword(auth,email.value.trim(),password.value);document.getElementById('authDialog').close();toast('Login successful');}catch(e){toast(e.message);}};
-document.getElementById('emailSignup').onclick=async()=>{try{await createUserWithEmailAndPassword(auth,email.value.trim(),password.value);document.getElementById('authDialog').close();toast('Account created');}catch(e){toast(e.message);}};
-document.getElementById('googleLogin').onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider());document.getElementById('authDialog').close();toast('Google login successful');}catch(e){toast(e.message);}};
-document.getElementById('closeAuth').onclick=()=>document.getElementById('authDialog').close();document.getElementById('closeProfile').onclick=()=>document.getElementById('profileDialog').close();
-init();
