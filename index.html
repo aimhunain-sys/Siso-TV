@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090909">
+  <title>Siso TV</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">S</span><span>SISO <b>TV</b></span></div>
+    <div style="display:flex;align-items:center;gap:8px"><span id="userStatus" style="font-size:10px;color:#aaa">Guest mode</span><button class="icon-btn" id="searchToggle" aria-label="Search">⌕</button></div>
+  </header>
+  <main>
+    <section class="hero" id="hero">
+      <div class="hero-shade"></div>
+      <div class="hero-content">
+        <p class="eyebrow">SISO TV ORIGINAL • FEATURED SERIES</p>
+        <h1>Raat Ke<br>Raaz</h1>
+        <p class="hero-desc">Mohabbat, raaz aur ek aisa faisla jo sab kuch badal de.</p>
+        <div class="hero-actions">
+          <button class="primary" id="playFeatured">▶ Play Now</button>
+          <button class="secondary" id="addFeatured">＋ My List</button>
+        </div>
+      </div>
+      <span class="hero-tag">NEW SERIES</span>
+    </section>
+
+    <section class="search-panel hidden" id="searchPanel">
+      <input id="searchInput" placeholder="Series ya episode search karein..." />
+    </section>
+
+    <section class="shelf">
+      <div class="shelf-heading"><h2>Latest Releases</h2><span>See all ›</span></div>
+      <div class="cards" id="latestCards"></div>
+    </section>
+    <section class="shelf">
+      <div class="shelf-heading"><h2>Trending Now</h2><span>Popular</span></div>
+      <div class="cards" id="trendingCards"></div>
+    </section>
+    <section class="shelf">
+      <div class="shelf-heading"><h2>Web Series</h2><span>Explore ›</span></div>
+      <div class="cards" id="seriesCards"></div>
+    </section>
+    <section class="shelf" id="continueShelf">
+      <div class="shelf-heading"><h2>Continue Watching</h2><span>Resume</span></div>
+      <div class="cards" id="continueCards"></div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-tab="home"><span>⌂</span>Home</button>
+    <button class="nav-item" data-tab="search"><span>⌕</span>Search</button>
+    <button class="nav-item" data-tab="list"><span>♡</span>My List</button>
+    <button class="nav-item" data-tab="profile"><span>♙</span>Profile</button>
+  </nav>
+
+  <dialog id="playerDialog">
+    <div class="player-top"><b id="playerTitle">Siso TV Player</b><button id="closePlayer">✕</button></div>
+    <div class="player-screen"><div class="play-symbol">▶</div><p>Video link yahan connect hoga</p></div>
+    <p class="player-note">Demo interface — abhi actual video hosting/Firebase connected nahi.</p>
+  </dialog>
+  <dialog id="authDialog"><div class="player-top"><b>Siso TV Account</b><button id="closeAuth">✕</button></div><div style="padding:20px;background:#151515;color:white"><input id="email" type="email" placeholder="Email" style="width:100%;padding:12px;margin:8px 0"><input id="password" type="password" placeholder="Password (6+ characters)" style="width:100%;padding:12px;margin:8px 0"><button class="primary" id="emailLogin">Login</button><button class="secondary" id="emailSignup">Create account</button><button class="secondary" id="googleLogin">Continue with Google</button><p style="font-size:12px;color:#aaa">Demo login screen; production rules and domain authorization still required.</p></div></dialog>
+  <dialog id="profileDialog"><div class="player-top"><b>Profile</b><button id="closeProfile">✕</button></div><div style="padding:20px;background:#151515;color:white"><p id="profileText">Login / Sign up with email or Google.</p><button id="loginBtn" class="primary">Login / Sign up</button></div></dialog>
+  <div class="toast" id="toast"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

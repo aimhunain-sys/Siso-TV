@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Public app users can read published series only.
+    match /series/{seriesId} {
+      allow read: if resource.data.published == true;
+      // Do NOT allow client-side writes until admin identity/claims are securely configured.
+      allow write: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
