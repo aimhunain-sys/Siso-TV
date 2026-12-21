@@ -1,12 +1,11 @@
-// Siso TV Firebase Web App config
-// Firebase Console > Project settings > General > Your apps > Siso TV Web > Config
-// Copy your own config values below. Do not put service-account/private keys here.
-export const firebaseConfig = {
-  apiKey: "PASTE_YOUR_API_KEY",
+
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyBDH1QCqvrjPLk3X-KWDZEGaDyu1JfzwbA",
   authDomain: "myotap-34f6e.firebaseapp.com",
   projectId: "myotap-34f6e",
   storageBucket: "myotap-34f6e.firebasestorage.app",
   messagingSenderId: "304246969267",
-  appId: "PASTE_YOUR_WEB_APP_ID",
-  measurementId: "PASTE_YOUR_MEASUREMENT_ID"
+  appId: "1:304246969267:web:680258ab44a8c46c71f1c6",
+  measurementId: "G-M8HQPM1RZ6"
 };
