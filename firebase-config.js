@@ -1,4 +1,5 @@
-// Firebase Web App config
+// Siso TV Firebase Web App config
+// Public web-app config; protect data with Firestore Security Rules.
 export const firebaseConfig = {
   apiKey: "AIzaSyBDH1QCqvrjPLk3X-KWDZEGaDyu1JfzwbA",
   authDomain: "myotap-34f6e.firebaseapp.com",
