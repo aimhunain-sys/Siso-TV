@@ -9,4 +9,22 @@
 <div class="modal hidden" id="playerModal"><div class="modal-box"><button class="close" id="playerClose">✕</button><h2 id="playerTitle">Series</h2><video id="videoPlayer" controls playsinline></video><div id="episodeArea"></div><p class="note" id="playerNote">Stream only content you own or have permission to distribute.</p></div></div>
 <div class="modal hidden" id="profileModal"><div class="modal-box"><button class="close" id="profileClose">✕</button><h2>Account</h2><p id="authStatus">Sign in or create an account.</p><input id="email" type="email" placeholder="Email address"><input id="password" type="password" placeholder="Password (6+ characters)"><div class="actions"><button class="primary" id="loginBtn">Sign In</button><button class="secondary" id="signupBtn">Create Account</button><button class="secondary" id="googleBtn">Continue with Google</button></div><button class="secondary full hidden" id="logoutBtn">Sign Out</button><button class="secondary full hidden" id="adminOpen">Admin Panel</button><p class="note" id="authMsg"></p></div></div>
 <div class="modal hidden" id="adminModal"><div class="modal-box"><button class="close" id="adminClose">✕</button><h2>Admin • Add Series</h2><p class="note">Only a Firebase account UID listed in app.js ADMIN_UIDS can use this panel.</p><input id="newTitle" placeholder="Series title"><input id="newDesc" placeholder="Short description"><input id="newPoster" placeholder="Poster image URL (optional)"><input id="newVideo" placeholder="Video URL (HTTPS)"><select id="newTag"><option value="LATEST">Latest Releases</option><option value="TRENDING">Trending Now</option><option value="WEB SERIES">Web Series</option></select><label class="check"><input type="checkbox" id="newPremium"> Premium locked title</label><button class="primary full" id="addSeries">Publish Series</button><p id="adminMessage"></p></div></div>
+<script>
+/* Core UI controls work independently of Firebase module loading */
+(function(){
+  function show(id){var el=document.getElementById(id);if(el){el.classList.remove("hidden");el.style.display="flex";}}
+  function hide(id){var el=document.getElementById(id);if(el){el.classList.add("hidden");el.style.display="";}}
+  document.addEventListener("click",function(e){
+    var t=e.target.closest("#profileOpen,[data-nav='profile'],#profileClose,#playerClose,#adminClose");
+    if(!t)return;
+    if(t.id==="profileOpen"||t.dataset.nav==="profile"){e.preventDefault();show("profileModal");}
+    else if(t.id==="profileClose"){e.preventDefault();hide("profileModal");}
+    else if(t.id==="playerClose"){e.preventDefault();hide("playerModal");}
+    else if(t.id==="adminClose"){e.preventDefault();hide("adminModal");}
+  });
+  document.addEventListener("click",function(e){
+    if(e.target.classList.contains("modal")){e.target.classList.add("hidden");e.target.style.display="";}
+  });
+})();
+</script>
 <script type="module" src="app.js"></script></body></html>
