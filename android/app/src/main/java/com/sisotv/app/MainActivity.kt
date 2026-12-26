@@ -32,17 +32,8 @@ private val Muted = Color(0xFFAAAAAA)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (FirebaseApp.getApps(this).isEmpty()) {
-            val options = FirebaseOptions.Builder()
-                .setApiKey("AIzaSyBDH1QCqvrjPLk3X-KWDZEGaDyu1JfzwbA")
-                .setApplicationId("1:304246969267:android:REPLACE_ANDROID_APP_ID")
-                .setProjectId("myotap-34f6e")
-                .setStorageBucket("myotap-34f6e.firebasestorage.app")
-                .build()
-            // Firebase Android app registration is required before native Firebase can initialize.
-            // Replace the placeholder application ID with the Android app ID from Firebase Console.
-            runCatching { FirebaseApp.initializeApp(this, options) }
-        }
+        // google-services.json will configure the default Firebase app once added.
+        runCatching { FirebaseApp.initializeApp(this) }
         setContent { SisoTvApp() }
     }
 }
