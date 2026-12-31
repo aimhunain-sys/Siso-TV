@@ -272,6 +272,22 @@ fun SisoTvApp() {
                         "Home" -> {
                             Text("Discover", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                             Text("Latest releases and SISO originals", color = Muted)
+                            if (watchProgress.isNotEmpty()) {
+                                Spacer(Modifier.height(12.dp))
+                                Text("CONTINUE WATCHING", color = Red, fontWeight = FontWeight.Bold)
+                                watchProgress.take(5).forEach { progress ->
+                                    Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(10.dp))
+                                        .clickable { selectedShow = shows.firstOrNull { it.id == progress.seriesId } }
+                                        .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(progress.seriesTitle, color = White, fontWeight = FontWeight.SemiBold)
+                                            Text(progress.episodeTitle, color = Muted, fontSize = 12.sp)
+                                            val percent = if (progress.durationMs > 0) ((progress.positionMs * 100) / progress.durationMs).toInt().coerceIn(0, 100) else 0
+                                            Text("$percent% watched · Open title to continue", color = Red, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                            }
                         }
                         "Search" -> {
                             Text("Search", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
