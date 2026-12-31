@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "304246969267",
+    "project_id": "myotap-34f6e",
+    "storage_bucket": "myotap-34f6e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:304246969267:android:511748ce82dcc80c71f1c6",
+        "android_client_info": {
+          "package_name": "com.sisotv.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "304246969267-9me411o21pu25rice7pshbkthc2rtkmt.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBSM-GCYJ03BYXh1504DvT6eJ44HwspqIA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "304246969267-9me411o21pu25rice7pshbkthc2rtkmt.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
