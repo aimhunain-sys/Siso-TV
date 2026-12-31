@@ -89,6 +89,8 @@ fun SisoTvApp() {
     var adminSeriesPremium by remember { mutableStateOf(false) }
     var adminEpisodePremium by remember { mutableStateOf(false) }
     var editingSeriesId by remember { mutableStateOf<String?>(null) }
+    var adminEpisodes by remember { mutableStateOf(listOf<Episode>()) }
+    var editingEpisodeId by remember { mutableStateOf<String?>(null) }
     var shows by remember { mutableStateOf(listOf(
         Show("demo1", "Raat Ke Raaz", "Mohabbat, raaz aur ek aisa faisla jo sab kuch badal de.", tag = "LATEST"),
         Show("demo2", "Dil Ki Dastaan", "Ek dil, do raaste aur ankahee kahani.", tag = "TRENDING"),
@@ -314,7 +316,27 @@ fun SisoTvApp() {
                                     )).addOnSuccessListener {
                                         message = "Episode added"; adminEpisodeTitle = ""; adminEpisodeUrl = ""; adminEpisodePremium = false
                                     }.addOnFailureListener { message = it.localizedMessage ?: "Episode save failed" }
-                                }, colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("SAVE EPISODE") }
+                                }, colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text(if (editingEpisodeId == null) "SAVE EPISODE" else "UPDATE EPISODE") }
+                                TextButton(onClick = {
+                                    if (adminEpisodeSeriesId.isBlank()) { message = "Enter series document ID first."; return@TextButton }
+                                    db.collection("series").document(adminEpisodeSeriesId.trim()).collection("episodes").get()
+                                        .addOnSuccessListener { result -> adminEpisodes = result.documents.mapNotNull { d -> d.toObject(Episode::class.java)?.copy(id = d.id) }.sortedBy { it.episodeNumber }; message = "Episodes loaded" }
+                                        .addOnFailureListener { message = it.localizedMessage ?: "Could not load episodes" }
+                                }) { Text("LOAD EPISODES", color = White) }
+                                adminEpisodes.forEach { episode ->
+                                    Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(8.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("EP " + episode.episodeNumber + ": " + episode.title, color = White)
+                                            Text(if (episode.premium) "PREMIUM" else "FREE", color = Muted, fontSize = 10.sp)
+                                        }
+                                        TextButton(onClick = { editingEpisodeId = episode.id; adminEpisodeTitle = episode.title; adminEpisodeNumber = episode.episodeNumber.toString(); adminEpisodeUrl = episode.videoUrl; adminEpisodePremium = episode.premium }) { Text("EDIT", color = Red) }
+                                        TextButton(onClick = {
+                                            db.collection("series").document(adminEpisodeSeriesId.trim()).collection("episodes").document(episode.id).delete()
+                                                .addOnSuccessListener { adminEpisodes = adminEpisodes.filterNot { it.id == episode.id }; message = "Episode deleted" }
+                                                .addOnFailureListener { message = it.localizedMessage ?: "Episode delete failed" }
+                                        }) { Text("DELETE", color = Red) }
+                                    }
+                                }
                             } else {
                                 Text("Admin tools are not enabled for this account.", color = Muted, fontSize = 12.sp)
                             }
