@@ -82,6 +82,10 @@ fun SisoTvApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val auth = remember { runCatching { FirebaseAuth.getInstance() }.getOrNull() }
     val db = remember { runCatching { FirebaseFirestore.getInstance() }.getOrNull() }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("Sign in to continue") }
+    var signedIn by remember { mutableStateOf(auth?.currentUser != null) }
     val googleSignInClient = remember {
         val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestIdToken(context.getString(com.sisotv.app.R.string.default_web_client_id))
@@ -107,10 +111,6 @@ fun SisoTvApp() {
             message = "Google sign-in cancelled"
         }
     }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("Sign in to continue") }
-    var signedIn by remember { mutableStateOf(auth?.currentUser != null) }
     var selectedTab by remember { mutableStateOf("Home") }
     var query by remember { mutableStateOf("") }
     var savedIds by remember { mutableStateOf(setOf<String>()) }
