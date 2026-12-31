@@ -28,6 +28,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import coil.compose.AsyncImage
 import android.view.ViewGroup
 
 private val Black = Color(0xFF090909)
@@ -85,6 +86,9 @@ fun SisoTvApp() {
     var adminEpisodeTitle by remember { mutableStateOf("") }
     var adminEpisodeUrl by remember { mutableStateOf("") }
     var adminEpisodeNumber by remember { mutableStateOf("1") }
+    var adminSeriesPremium by remember { mutableStateOf(false) }
+    var adminEpisodePremium by remember { mutableStateOf(false) }
+    var editingSeriesId by remember { mutableStateOf<String?>(null) }
     var shows by remember { mutableStateOf(listOf(
         Show("demo1", "Raat Ke Raaz", "Mohabbat, raaz aur ek aisa faisla jo sab kuch badal de.", tag = "LATEST"),
         Show("demo2", "Dil Ki Dastaan", "Ek dil, do raaste aur ankahee kahani.", tag = "TRENDING"),
@@ -243,7 +247,7 @@ fun SisoTvApp() {
                             Spacer(Modifier.height(12.dp))
                             if (isAdmin && db != null) {
                                 Text("ADMIN PANEL", color = Red, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                Text("Add a series", color = White, fontWeight = FontWeight.SemiBold)
+                                Text(if (editingSeriesId == null) "Add a series" else "Edit series", color = White, fontWeight = FontWeight.SemiBold)
                                 OutlinedTextField(adminTitle, { adminTitle = it }, label = { Text("Series title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(adminDesc, { adminDesc = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(adminTag, { adminTag = it }, label = { Text("Category / tag") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -295,6 +299,10 @@ fun SisoTvApp() {
                                 OutlinedTextField(adminEpisodeTitle, { adminEpisodeTitle = it }, label = { Text("Episode title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(adminEpisodeNumber, { adminEpisodeNumber = it }, label = { Text("Episode number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(adminEpisodeUrl, { adminEpisodeUrl = it }, label = { Text("Authorised video URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = adminEpisodePremium, onCheckedChange = { adminEpisodePremium = it })
+                                    Text("Premium episode", color = White)
+                                }
                                 Button(onClick = {
                                     val number = adminEpisodeNumber.toLongOrNull()
                                     if (adminEpisodeSeriesId.isBlank() || adminEpisodeTitle.isBlank() || number == null || adminEpisodeUrl.isBlank()) {
@@ -302,9 +310,9 @@ fun SisoTvApp() {
                                     }
                                     db.collection("series").document(adminEpisodeSeriesId.trim()).collection("episodes").add(mapOf(
                                         "title" to adminEpisodeTitle.trim(), "episodeNumber" to number,
-                                        "videoUrl" to adminEpisodeUrl.trim(), "premium" to false
+                                        "videoUrl" to adminEpisodeUrl.trim(), "premium" to adminEpisodePremium
                                     )).addOnSuccessListener {
-                                        message = "Episode added"; adminEpisodeTitle = ""; adminEpisodeUrl = ""
+                                        message = "Episode added"; adminEpisodeTitle = ""; adminEpisodeUrl = ""; adminEpisodePremium = false
                                     }.addOnFailureListener { message = it.localizedMessage ?: "Episode save failed" }
                                 }, colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("SAVE EPISODE") }
                             } else {
@@ -326,6 +334,7 @@ fun SisoTvApp() {
                             items(visibleShows, key = { it.id }) { show ->
                                 Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp))
                                     .clickable { selectedShow = show }.padding(16.dp)) {
+                                    if (show.posterUrl.isNotBlank()) AsyncImage(model = show.posterUrl, contentDescription = show.title, modifier = Modifier.fillMaxWidth().height(170.dp))
                                     Text(show.tag, color = Red, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     Text(show.title, color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                     Text(show.desc, color = Muted, fontSize = 13.sp)
