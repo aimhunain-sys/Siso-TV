@@ -79,6 +79,7 @@ data class WatchProgress(
 
 @Composable
 fun SisoTvApp() {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val auth = remember { runCatching { FirebaseAuth.getInstance() }.getOrNull() }
     val db = remember { runCatching { FirebaseFirestore.getInstance() }.getOrNull() }
     val posterPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -94,10 +95,10 @@ fun SisoTvApp() {
     }
     val googleSignInClient = remember {
         val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-            .requestIdToken(getString(com.sisotv.app.R.string.default_web_client_id))
+            .requestIdToken(context.getString(com.sisotv.app.R.string.default_web_client_id))
             .requestEmail()
             .build()
-        GoogleSignIn.getClient(this, options)
+        GoogleSignIn.getClient(context, options)
     }
     val googleSignInLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
