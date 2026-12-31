@@ -66,6 +66,12 @@ data class Show(
     val premium: Boolean = false
 )
 
+data class WatchProgress(
+    val id: String = "", val seriesId: String = "", val seriesTitle: String = "",
+    val episodeTitle: String = "", val posterUrl: String = "", val videoUrl: String = "",
+    val positionMs: Long = 0, val durationMs: Long = 0, val updatedAt: Long = 0
+)
+
 @Composable
 fun SisoTvApp() {
     val auth = remember { runCatching { FirebaseAuth.getInstance() }.getOrNull() }
@@ -91,6 +97,9 @@ fun SisoTvApp() {
     var selectedShow by remember { mutableStateOf<Show?>(null) }
     var episodes by remember { mutableStateOf(listOf<Episode>()) }
     var selectedVideoUrl by remember { mutableStateOf<String?>(null) }
+    var nowPlayingId by remember { mutableStateOf<String?>(null) }
+    var nowPlayingTitle by remember { mutableStateOf("") }
+    var watchProgress by remember { mutableStateOf(listOf<WatchProgress>()) }
     var loadingEpisodes by remember { mutableStateOf(false) }
     var isAdmin by remember { mutableStateOf(false) }
     var adminTitle by remember { mutableStateOf("") }
@@ -131,6 +140,8 @@ fun SisoTvApp() {
 
             val uid = auth?.currentUser?.uid
             if (uid != null) {
+                db.collection("users").document(uid).collection("continueWatching").get()
+                    .addOnSuccessListener { result -> watchProgress = result.documents.mapNotNull { d -> d.toObject(WatchProgress::class.java)?.copy(id = d.id) }.sortedByDescending { it.updatedAt } }
                 db.collection("users").document(uid).collection("myList").get()
                     .addOnSuccessListener { result -> savedIds = result.documents.map { it.id }.toSet() }
                     .addOnFailureListener { message = it.localizedMessage ?: "Could not load My List" }
