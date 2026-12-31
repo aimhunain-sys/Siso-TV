@@ -64,7 +64,7 @@ fun SisoTvApp() {
         Show("demo3", "Ishq Ka Safar", "Romance aur suspense se bhari kahani.", tag = "WEB SERIES")
     )) }
 
-    LaunchedEffect(signedIn) {
+    LaunchedEffect(signedIn, auth?.currentUser?.uid) {
         if (signedIn && db != null) {
             db.collection("series").get()
                 .addOnSuccessListener { result ->
@@ -73,6 +73,33 @@ fun SisoTvApp() {
                     }
                 }
                 .addOnFailureListener { message = it.localizedMessage ?: "Could not load titles" }
+
+            val uid = auth?.currentUser?.uid
+            if (uid != null) {
+                db.collection("users").document(uid).collection("myList").get()
+                    .addOnSuccessListener { result -> savedIds = result.documents.map { it.id }.toSet() }
+                    .addOnFailureListener { message = it.localizedMessage ?: "Could not load My List" }
+            }
+        } else {
+            savedIds = emptySet()
+        }
+    }
+
+    fun toggleSaved(show: Show) {
+        val uid = auth?.currentUser?.uid
+        if (db == null || uid == null) {
+            message = "Please sign in to save titles."
+            return
+        }
+        val ref = db.collection("users").document(uid).collection("myList").document(show.id)
+        if (show.id in savedIds) {
+            ref.delete()
+                .addOnSuccessListener { savedIds = savedIds - show.id; message = "Removed from My List" }
+                .addOnFailureListener { message = it.localizedMessage ?: "Could not remove title" }
+        } else {
+            ref.set(mapOf("title" to show.title, "posterUrl" to show.posterUrl, "tag" to show.tag))
+                .addOnSuccessListener { savedIds = savedIds + show.id; message = "Added to My List" }
+                .addOnFailureListener { message = it.localizedMessage ?: "Could not save title" }
         }
     }
 
@@ -120,10 +147,7 @@ fun SisoTvApp() {
                     Text(if (selectedShow!!.premium) "PREMIUM TITLE" else "AVAILABLE", color = Red, fontWeight = FontWeight.Bold)
                     Text("Episode playback will be connected when an authorised video URL is added in the content database.", color = Muted)
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = {
-                        val id = selectedShow!!.id
-                        savedIds = if (id in savedIds) savedIds - id else savedIds + id
-                    }, colors = ButtonDefaults.buttonColors(containerColor = Red)) {
+                    Button(onClick = { toggleSaved(selectedShow!!) }, colors = ButtonDefaults.buttonColors(containerColor = Red)) {
                         Text(if (selectedShow!!.id in savedIds) "REMOVE FROM MY LIST" else "ADD TO MY LIST")
                     }
                 } else {
