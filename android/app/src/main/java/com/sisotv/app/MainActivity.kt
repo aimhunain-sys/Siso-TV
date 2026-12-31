@@ -54,6 +54,10 @@ fun SisoTvApp() {
     var password by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("Sign in to continue") }
     var signedIn by remember { mutableStateOf(auth?.currentUser != null) }
+    var selectedTab by remember { mutableStateOf("Home") }
+    var query by remember { mutableStateOf("") }
+    var savedIds by remember { mutableStateOf(setOf<String>()) }
+    var selectedShow by remember { mutableStateOf<Show?>(null) }
     var shows by remember { mutableStateOf(listOf(
         Show("demo1", "Raat Ke Raaz", "Mohabbat, raaz aur ek aisa faisla jo sab kuch badal de.", tag = "LATEST"),
         Show("demo2", "Dil Ki Dastaan", "Ek dil, do raaste aur ankahee kahani.", tag = "TRENDING"),
@@ -76,14 +80,14 @@ fun SisoTvApp() {
         primary = Red, background = Black, surface = Panel,
         onBackground = White, onSurface = White
     )) {
-        Column(Modifier.fillMaxSize().background(Black).padding(18.dp)) {
+        Column(Modifier.fillMaxSize().background(Black).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("SISO ", color = White, fontSize = 28.sp, fontWeight = FontWeight.Black)
                 Text("TV", color = Red, fontSize = 28.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.weight(1f))
                 Text(if (signedIn) "ACCOUNT" else "GUEST", color = Muted, fontSize = 12.sp)
             }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(18.dp))
             if (!signedIn) {
                 Text("Your stories. Your screen.", color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
@@ -94,42 +98,96 @@ fun SisoTvApp() {
                 OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Spacer(Modifier.height(14.dp))
                 Button(onClick = {
-                    if (auth == null) { message = "Firebase Android app setup is still required."; return@Button }
+                    if (auth == null) { message = "Firebase setup is unavailable."; return@Button }
                     if (email.isBlank() || password.length < 6) { message = "Enter a valid email and 6+ character password."; return@Button }
                     auth.signInWithEmailAndPassword(email.trim(), password)
                         .addOnSuccessListener { signedIn = true; message = "Welcome back" }
                         .addOnFailureListener { message = it.localizedMessage ?: "Sign-in failed" }
-                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
-                    Text("SIGN IN")
-                }
+                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("SIGN IN") }
                 TextButton(onClick = {
-                    if (auth == null) { message = "Firebase Android app setup is still required."; return@TextButton }
+                    if (auth == null) { message = "Firebase setup is unavailable."; return@TextButton }
                     if (email.isBlank() || password.length < 6) { message = "Enter email and a 6+ character password."; return@TextButton }
                     auth.createUserWithEmailAndPassword(email.trim(), password)
                         .addOnSuccessListener { signedIn = true; message = "Account created" }
                         .addOnFailureListener { message = it.localizedMessage ?: "Sign-up failed" }
                 }, modifier = Modifier.fillMaxWidth()) { Text("CREATE ACCOUNT", color = White) }
             } else {
-                Text("Discover", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text("Latest releases and SISO originals", color = Muted)
-                Spacer(Modifier.height(16.dp))
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(shows) { show ->
-                        Column(
-                            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp))
-                                .clickable { message = if (show.premium) "Premium access will be enabled with subscriptions." else "Select a video source to start playback." }
-                                .padding(16.dp)
-                        ) {
-                            Text(show.tag, color = Red, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text(show.title, color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Text(show.desc, color = Muted, fontSize = 13.sp)
-                            if (show.premium) Text("PREMIUM", color = Red, fontSize = 11.sp)
+                if (selectedShow != null) {
+                    TextButton(onClick = { selectedShow = null }) { Text("‹ BACK", color = Red) }
+                    Text(selectedShow!!.title, color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text(selectedShow!!.desc, color = Muted)
+                    Spacer(Modifier.height(12.dp))
+                    Text(if (selectedShow!!.premium) "PREMIUM TITLE" else "AVAILABLE", color = Red, fontWeight = FontWeight.Bold)
+                    Text("Episode playback will be connected when an authorised video URL is added in the content database.", color = Muted)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = {
+                        val id = selectedShow!!.id
+                        savedIds = if (id in savedIds) savedIds - id else savedIds + id
+                    }, colors = ButtonDefaults.buttonColors(containerColor = Red)) {
+                        Text(if (selectedShow!!.id in savedIds) "REMOVE FROM MY LIST" else "ADD TO MY LIST")
+                    }
+                } else {
+                    when (selectedTab) {
+                        "Home" -> {
+                            Text("Discover", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text("Latest releases and SISO originals", color = Muted)
+                        }
+                        "Search" -> {
+                            Text("Search", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            OutlinedTextField(query, { query = it }, label = { Text("Search series") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        }
+                        "My List" -> {
+                            Text("My List", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text("Your saved titles on this device", color = Muted)
+                        }
+                        else -> {
+                            Text("Profile", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text(auth?.currentUser?.email ?: "SISO TV member", color = Muted)
+                            Spacer(Modifier.height(12.dp))
+                            Button(onClick = { auth?.signOut(); signedIn = false; selectedTab = "Home"; message = "Signed out" },
+                                colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("SIGN OUT") }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    if (selectedTab != "Profile") {
+                        val visibleShows = shows.filter { show ->
+                            val matchesSearch = query.isBlank() || show.title.contains(query, true) || show.tag.contains(query, true)
+                            val matchesList = selectedTab != "My List" || show.id in savedIds
+                            matchesSearch && matchesList
+                        }
+                        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(visibleShows, key = { it.id }) { show ->
+                                Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp))
+                                    .clickable { selectedShow = show }.padding(16.dp)) {
+                                    Text(show.tag, color = Red, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(show.title, color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                    Text(show.desc, color = Muted, fontSize = 13.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (show.premium) Text("PREMIUM", color = Red, fontSize = 11.sp)
+                                        Spacer(Modifier.weight(1f))
+                                        Text(if (show.id in savedIds) "♥ SAVED" else "VIEW DETAILS", color = Muted, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                            if (visibleShows.isEmpty()) item { Text("No titles found.", color = Muted) }
+                        }
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    Text(message, color = Muted, fontSize = 11.sp)
+                    NavigationBar(containerColor = Panel) {
+                        listOf("Home", "Search", "My List", "Profile").forEach { tab ->
+                            NavigationBarItem(
+                                selected = selectedTab == tab,
+                                onClick = { selectedTab = tab; selectedShow = null },
+                                icon = { Text(when (tab) { "Home" -> "⌂"; "Search" -> "⌕"; "My List" -> "♥"; else -> "●" }) },
+                                label = { Text(tab, fontSize = 10.sp) },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = Red, selectedTextColor = White,
+                                    indicatorColor = Color(0xFF382020), unselectedTextColor = Muted)
+                            )
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(message, color = Muted, fontSize = 12.sp)
-                TextButton(onClick = { auth?.signOut(); signedIn = false; message = "Signed out" }) { Text("SIGN OUT", color = Red) }
             }
         }
     }
