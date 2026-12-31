@@ -32,8 +32,6 @@ private val Muted = Color(0xFFAAAAAA)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // google-services.json will configure the default Firebase app once added.
-        runCatching { FirebaseApp.initializeApp(this) }
         setContent { SisoTvApp() }
     }
 }
