@@ -22,6 +22,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -284,10 +292,19 @@ fun SisoTvApp() {
     )) {
         Column(Modifier.fillMaxSize().background(Black).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("SISO ", color = White, fontSize = 28.sp, fontWeight = FontWeight.Black)
-                Text("TV", color = Red, fontSize = 28.sp, fontWeight = FontWeight.Black)
+                Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(
+                    Brush.linearGradient(listOf(Color(0xFFFF3444), Color(0xFF8B0010)))),
+                    contentAlignment = Alignment.Center) {
+                    Text("▶", color = White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                }
+                Spacer(Modifier.width(9.dp))
+                Text("SISO ", color = White, fontSize = 27.sp, fontWeight = FontWeight.Black)
+                Text("TV", color = Red, fontSize = 27.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.weight(1f))
-                Text(if (signedIn) "ACCOUNT" else "GUEST", color = Muted, fontSize = 12.sp)
+                Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
+                    Text(if (signedIn) "MEMBER" else "GUEST", color = Muted, fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                }
             }
             Spacer(Modifier.height(18.dp))
             if (!signedIn) {
@@ -373,8 +390,74 @@ fun SisoTvApp() {
                 } else {
                     when (selectedTab) {
                         "Home" -> {
-                            Text("Discover", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                            Text("Latest releases and SISO originals", color = Muted)
+                            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                                Text("STREAM WITHOUT LIMITS", color = Red, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Discover", color = White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                                Text("Stories worth staying up for.", color = Muted, fontSize = 13.sp)
+                            }
+                            val featured = shows.firstOrNull()
+                            if (featured != null) {
+                                Box(Modifier.fillMaxWidth().height(218.dp).clip(RoundedCornerShape(22.dp))
+                                    .background(Brush.linearGradient(listOf(Color(0xFF5A1018), Color(0xFF211014), Color(0xFF111111))))
+                                    .clickable { selectedShow = featured }) {
+                                    if (featured.posterUrl.isNotBlank()) {
+                                        AsyncImage(model = featured.posterUrl, contentDescription = featured.title,
+                                            modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                    }
+                                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                                        listOf(Color(0xEE090909), Color(0x88090909), Color.Transparent))))
+                                    Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
+                                        Surface(color = Red, shape = RoundedCornerShape(5.dp)) {
+                                            Text("SISO ORIGINAL", color = White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(featured.title, color = White, fontSize = 25.sp, fontWeight = FontWeight.Black,
+                                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(featured.desc, color = Color(0xFFDDDDDD), fontSize = 11.sp, maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis)
+                                        Spacer(Modifier.height(12.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                            Button(onClick = { selectedShow = featured }, colors = ButtonDefaults.buttonColors(containerColor = Red),
+                                                contentPadding = PaddingValues(horizontal = 17.dp, vertical = 8.dp)) {
+                                                Text("▶  EXPLORE", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            OutlinedButton(onClick = { toggleSaved(featured) },
+                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                                                Text(if (featured.id in savedIds) "♥ SAVED" else "+ MY LIST", fontSize = 11.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(18.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Trending now", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.weight(1f))
+                                Text("EXPLORE", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(shows.drop(1).ifEmpty { shows }) { item ->
+                                    Column(Modifier.width(142.dp).clickable { selectedShow = item }) {
+                                        Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(14.dp))
+                                            .background(Brush.linearGradient(listOf(Color(0xFF4C1820), Color(0xFF171717))))) {
+                                            if (item.posterUrl.isNotBlank()) AsyncImage(model = item.posterUrl, contentDescription = item.title,
+                                                modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                            Text("▶", color = White, fontSize = 24.sp, modifier = Modifier.align(Alignment.Center))
+                                            if (item.premium) Surface(color = Color(0xFFD5A33A), shape = RoundedCornerShape(5.dp),
+                                                modifier = Modifier.align(Alignment.TopEnd).padding(7.dp)) {
+                                                Text("VIP", color = Black, fontSize = 9.sp, fontWeight = FontWeight.Black,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+                                            }
+                                        }
+                                        Spacer(Modifier.height(7.dp))
+                                        Text(item.title, color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(item.tag, color = Muted, fontSize = 10.sp)
+                                    }
+                                }
+                            }
                             if (watchProgress.isNotEmpty()) {
                                 Spacer(Modifier.height(12.dp))
                                 Text("CONTINUE WATCHING", color = Red, fontWeight = FontWeight.Bold)
@@ -664,7 +747,14 @@ fun SisoTvApp() {
                             NavigationBarItem(
                                 selected = selectedTab == tab,
                                 onClick = { selectedTab = tab; selectedShow = null },
-                                icon = { Text(when (tab) { "Home" -> "⌂"; "Search" -> "⌕"; "My List" -> "♥"; else -> "●" }) },
+                                icon = {
+                                    Icon(when (tab) {
+                                        "Home" -> Icons.Filled.Home
+                                        "Search" -> Icons.Filled.Search
+                                        "My List" -> Icons.Filled.Favorite
+                                        else -> Icons.Filled.Person
+                                    }, contentDescription = tab)
+                                },
                                 label = { Text(tab, fontSize = 10.sp) },
                                 colors = NavigationBarItemDefaults.colors(selectedIconColor = Red, selectedTextColor = White,
                                     indicatorColor = Color(0xFF382020), unselectedTextColor = Muted)
