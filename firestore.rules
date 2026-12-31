@@ -23,8 +23,12 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read, write: if isOwner(userId);
+      allow read: if isOwner(userId);
+      allow write: if false;
       match /myList/{seriesId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /continueWatching/{progressId} {
         allow read, write: if isOwner(userId);
       }
     }
@@ -32,7 +36,12 @@ service cloud.firestore {
     match /supportThreads/{userId} {
       allow create: if isOwner(userId) && request.resource.data.ownerUid == userId;
       allow read: if isOwner(userId) || isAdmin();
-      allow update: if isOwner(userId) || isAdmin();
+      allow update: if (isOwner(userId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['lastMessage', 'updatedAt']))
+        || (isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['email', 'lastMessage', 'updatedAt']));
       allow delete: if isAdmin();
       match /messages/{messageId} {
         allow read: if isOwner(userId) || isAdmin();
