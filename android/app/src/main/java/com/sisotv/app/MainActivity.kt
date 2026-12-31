@@ -82,17 +82,6 @@ fun SisoTvApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val auth = remember { runCatching { FirebaseAuth.getInstance() }.getOrNull() }
     val db = remember { runCatching { FirebaseFirestore.getInstance() }.getOrNull() }
-    val posterPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null) {
-            uploadingPoster = true
-            val ref = FirebaseStorage.getInstance().reference.child("posters/${System.currentTimeMillis()}.jpg")
-            ref.putFile(uri).continueWithTask { task ->
-                if (!task.isSuccessful) throw (task.exception ?: Exception("Poster upload failed"))
-                ref.downloadUrl
-            }.addOnSuccessListener { url -> adminPoster = url.toString(); message = "Poster uploaded"; uploadingPoster = false }
-                .addOnFailureListener { error -> message = error.localizedMessage ?: "Poster upload failed"; uploadingPoster = false }
-        }
-    }
     val googleSignInClient = remember {
         val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestIdToken(context.getString(com.sisotv.app.R.string.default_web_client_id))
@@ -149,6 +138,17 @@ fun SisoTvApp() {
     var editingSeriesId by remember { mutableStateOf<String?>(null) }
     var adminEpisodes by remember { mutableStateOf(listOf<Episode>()) }
     var editingEpisodeId by remember { mutableStateOf<String?>(null) }
+    val posterPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            uploadingPoster = true
+            val ref = FirebaseStorage.getInstance().reference.child("posters/${System.currentTimeMillis()}.jpg")
+            ref.putFile(uri).continueWithTask { task ->
+                if (!task.isSuccessful) throw (task.exception ?: Exception("Poster upload failed"))
+                ref.downloadUrl
+            }.addOnSuccessListener { url -> adminPoster = url.toString(); message = "Poster uploaded"; uploadingPoster = false }
+                .addOnFailureListener { error -> message = error.localizedMessage ?: "Poster upload failed"; uploadingPoster = false }
+        }
+    }
     var shows by remember { mutableStateOf(listOf(
         Show("demo1", "Raat Ke Raaz", "Mohabbat, raaz aur ek aisa faisla jo sab kuch badal de.", tag = "LATEST"),
         Show("demo2", "Dil Ki Dastaan", "Ek dil, do raaste aur ankahee kahani.", tag = "TRENDING"),
