@@ -76,6 +76,15 @@ fun SisoTvApp() {
     var episodes by remember { mutableStateOf(listOf<Episode>()) }
     var selectedVideoUrl by remember { mutableStateOf<String?>(null) }
     var loadingEpisodes by remember { mutableStateOf(false) }
+    var isAdmin by remember { mutableStateOf(false) }
+    var adminTitle by remember { mutableStateOf("") }
+    var adminDesc by remember { mutableStateOf("") }
+    var adminTag by remember { mutableStateOf("LATEST") }
+    var adminPoster by remember { mutableStateOf("") }
+    var adminEpisodeSeriesId by remember { mutableStateOf("") }
+    var adminEpisodeTitle by remember { mutableStateOf("") }
+    var adminEpisodeUrl by remember { mutableStateOf("") }
+    var adminEpisodeNumber by remember { mutableStateOf("1") }
     var shows by remember { mutableStateOf(listOf(
         Show("demo1", "Raat Ke Raaz", "Mohabbat, raaz aur ek aisa faisla jo sab kuch badal de.", tag = "LATEST"),
         Show("demo2", "Dil Ki Dastaan", "Ek dil, do raaste aur ankahee kahani.", tag = "TRENDING"),
@@ -83,6 +92,12 @@ fun SisoTvApp() {
     )) }
 
     LaunchedEffect(signedIn, auth?.currentUser?.uid) {
+        val currentUid = auth?.currentUser?.uid
+        if (signedIn && db != null && currentUid != null) {
+            db.collection("admins").document(currentUid).get()
+                .addOnSuccessListener { isAdmin = it.exists() }
+                .addOnFailureListener { isAdmin = false }
+        } else isAdmin = false
         if (signedIn && db != null) {
             db.collection("series").get()
                 .addOnSuccessListener { result ->
@@ -225,6 +240,49 @@ fun SisoTvApp() {
                         else -> {
                             Text("Profile", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                             Text(auth?.currentUser?.email ?: "SISO TV member", color = Muted)
+                            Spacer(Modifier.height(12.dp))
+                            if (isAdmin && db != null) {
+                                Text("ADMIN PANEL", color = Red, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text("Add a series", color = White, fontWeight = FontWeight.SemiBold)
+                                OutlinedTextField(adminTitle, { adminTitle = it }, label = { Text("Series title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(adminDesc, { adminDesc = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(adminTag, { adminTag = it }, label = { Text("Category / tag") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(adminPoster, { adminPoster = it }, label = { Text("Poster image URL (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Button(onClick = {
+                                    if (adminTitle.isBlank()) { message = "Series title is required."; return@Button }
+                                    db.collection("series").add(mapOf(
+                                        "title" to adminTitle.trim(), "desc" to adminDesc.trim(),
+                                        "tag" to adminTag.trim().ifBlank { "LATEST" },
+                                        "posterUrl" to adminPoster.trim(), "videoUrl" to "", "premium" to false
+                                    )).addOnSuccessListener {
+                                        message = "Series added"
+                                        adminTitle = ""; adminDesc = ""; adminPoster = ""
+                                        db.collection("series").get().addOnSuccessListener { result ->
+                                            shows = result.documents.mapNotNull { doc -> doc.toObject(Show::class.java)?.copy(id = doc.id) }
+                                        }
+                                    }.addOnFailureListener { message = it.localizedMessage ?: "Series save failed" }
+                                }, colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("SAVE SERIES") }
+                                Spacer(Modifier.height(14.dp))
+                                Text("Add episode", color = White, fontWeight = FontWeight.SemiBold)
+                                OutlinedTextField(adminEpisodeSeriesId, { adminEpisodeSeriesId = it }, label = { Text("Series document ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(adminEpisodeTitle, { adminEpisodeTitle = it }, label = { Text("Episode title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(adminEpisodeNumber, { adminEpisodeNumber = it }, label = { Text("Episode number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(adminEpisodeUrl, { adminEpisodeUrl = it }, label = { Text("Authorised video URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Button(onClick = {
+                                    val number = adminEpisodeNumber.toLongOrNull()
+                                    if (adminEpisodeSeriesId.isBlank() || adminEpisodeTitle.isBlank() || number == null || adminEpisodeUrl.isBlank()) {
+                                        message = "Complete all episode fields with a valid number."; return@Button
+                                    }
+                                    db.collection("series").document(adminEpisodeSeriesId.trim()).collection("episodes").add(mapOf(
+                                        "title" to adminEpisodeTitle.trim(), "episodeNumber" to number,
+                                        "videoUrl" to adminEpisodeUrl.trim(), "premium" to false
+                                    )).addOnSuccessListener {
+                                        message = "Episode added"; adminEpisodeTitle = ""; adminEpisodeUrl = ""
+                                    }.addOnFailureListener { message = it.localizedMessage ?: "Episode save failed" }
+                                }, colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("SAVE EPISODE") }
+                            } else {
+                                Text("Admin tools are not enabled for this account.", color = Muted, fontSize = 12.sp)
+                            }
                             Spacer(Modifier.height(12.dp))
                             Button(onClick = { auth?.signOut(); signedIn = false; selectedTab = "Home"; message = "Signed out" },
                                 colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("SIGN OUT") }
