@@ -344,15 +344,22 @@ fun SisoTvApp() {
                             }
                         }
                     } else if (selectedShow!!.videoUrl.isNotBlank()) {
-                        Button(onClick = { nowPlayingId = selectedShow!!.id; nowPlayingTitle = selectedShow!!.title; selectedVideoUrl = selectedShow!!.videoUrl },
-                            colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("PLAY") }
+                        Button(onClick = {
+                            if (selectedShow!!.premium && !isAdmin) {
+                                message = "This title requires an active premium subscription."
+                            } else {
+                                nowPlayingId = selectedShow!!.id
+                                nowPlayingTitle = selectedShow!!.title
+                                selectedVideoUrl = selectedShow!!.videoUrl
+                            }
+                        }, colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("PLAY") }
                     }
                     Text("Episodes", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     if (loadingEpisodes) Text("Loading episodes…", color = Muted)
                     if (episodes.isEmpty() && !loadingEpisodes) Text("No episodes added yet.", color = Muted)
                     episodes.forEach { episode ->
                         Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(10.dp)).clickable {
-                            if (episode.premium && !selectedShow!!.premium) message = "This episode requires premium access."
+                            if (episode.premium && !isAdmin) message = "This episode requires an active premium subscription."
                             else if (episode.videoUrl.isBlank()) message = "Video source is not available yet."
                             else { nowPlayingId = episode.id; nowPlayingTitle = episode.title; selectedVideoUrl = episode.videoUrl }
                         }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
