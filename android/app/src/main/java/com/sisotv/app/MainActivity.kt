@@ -99,6 +99,8 @@ fun SisoTvApp() {
     var selectedVideoUrl by remember { mutableStateOf<String?>(null) }
     var nowPlayingId by remember { mutableStateOf<String?>(null) }
     var nowPlayingTitle by remember { mutableStateOf("") }
+    var resumePositionMs by remember { mutableStateOf(0L) }
+    var resumeRequest by remember { mutableStateOf<WatchProgress?>(null) }
     var watchProgress by remember { mutableStateOf(listOf<WatchProgress>()) }
     var loadingEpisodes by remember { mutableStateOf(false) }
     var isAdmin by remember { mutableStateOf(false) }
@@ -155,6 +157,17 @@ fun SisoTvApp() {
         val show = selectedShow
         episodes = emptyList()
         selectedVideoUrl = null
+        val resume = resumeRequest?.takeIf { it.seriesId == show?.id }
+        if (resume != null) {
+            nowPlayingId = resume.id
+            nowPlayingTitle = resume.episodeTitle
+            resumePositionMs = resume.positionMs.coerceAtLeast(0L)
+            selectedVideoUrl = resume.videoUrl
+            resumeRequest = null
+        } else {
+            resumePositionMs = 0L
+            nowPlayingId = null
+        }
         if (show != null && db != null && !show.id.startsWith("demo")) {
             loadingEpisodes = true
             db.collection("series").document(show.id).collection("episodes").get()
@@ -235,7 +248,7 @@ fun SisoTvApp() {
                     Spacer(Modifier.height(12.dp))
                     if (selectedVideoUrl != null) {
                         Text("NOW PLAYING · $nowPlayingTitle", color = Red, fontWeight = FontWeight.Bold)
-                        SisoVideoPlayer(selectedVideoUrl!!) { position, duration ->
+                        SisoVideoPlayer(selectedVideoUrl!!, resumePositionMs) { position, duration ->
                             val uid = auth?.currentUser?.uid
                             val show = selectedShow
                             val progressId = nowPlayingId
@@ -277,7 +290,20 @@ fun SisoTvApp() {
                                 Text("CONTINUE WATCHING", color = Red, fontWeight = FontWeight.Bold)
                                 watchProgress.take(5).forEach { progress ->
                                     Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(10.dp))
-                                        .clickable { selectedShow = shows.firstOrNull { it.id == progress.seriesId } }
+                                        .clickable {
+                                            val show = shows.firstOrNull { it.id == progress.seriesId }
+                                            if (show != null && progress.videoUrl.isNotBlank()) {
+                                                resumeRequest = progress
+                                                selectedShow = show
+                                                if (selectedShow?.id == show.id) {
+                                                    nowPlayingId = progress.id
+                                                    nowPlayingTitle = progress.episodeTitle
+                                                    resumePositionMs = progress.positionMs.coerceAtLeast(0L)
+                                                    selectedVideoUrl = progress.videoUrl
+                                                    resumeRequest = null
+                                                }
+                                            } else message = "This title is no longer available."
+                                        }
                                         .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
                                             Text(progress.seriesTitle, color = White, fontWeight = FontWeight.SemiBold)
@@ -476,12 +502,13 @@ fun SisoTvApp() {
 }
 
 @Composable
-private fun SisoVideoPlayer(url: String, onProgress: (Long, Long) -> Unit) {
+private fun SisoVideoPlayer(url: String, startPositionMs: Long, onProgress: (Long, Long) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val player = remember(url) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(url))
             prepare()
+            if (startPositionMs > 0L) seekTo(startPositionMs)
             playWhenReady = true
         }
     }
