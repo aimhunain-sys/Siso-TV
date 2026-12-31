@@ -234,10 +234,21 @@ fun SisoTvApp() {
                     }
                     Spacer(Modifier.height(12.dp))
                     if (selectedVideoUrl != null) {
-                        Text("NOW PLAYING", color = Red, fontWeight = FontWeight.Bold)
-                        SisoVideoPlayer(selectedVideoUrl!!)
+                        Text("NOW PLAYING · $nowPlayingTitle", color = Red, fontWeight = FontWeight.Bold)
+                        SisoVideoPlayer(selectedVideoUrl!!) { position, duration ->
+                            val uid = auth?.currentUser?.uid
+                            val show = selectedShow
+                            val progressId = nowPlayingId
+                            if (uid != null && db != null && show != null && progressId != null && duration > 0) {
+                                val data = mapOf("seriesId" to show.id, "seriesTitle" to show.title,
+                                    "episodeTitle" to nowPlayingTitle, "posterUrl" to show.posterUrl,
+                                    "videoUrl" to selectedVideoUrl, "positionMs" to position,
+                                    "durationMs" to duration, "updatedAt" to System.currentTimeMillis())
+                                db.collection("users").document(uid).collection("continueWatching").document(progressId).set(data)
+                            }
+                        }
                     } else if (selectedShow!!.videoUrl.isNotBlank()) {
-                        Button(onClick = { selectedVideoUrl = selectedShow!!.videoUrl },
+                        Button(onClick = { nowPlayingId = selectedShow!!.id; nowPlayingTitle = selectedShow!!.title; selectedVideoUrl = selectedShow!!.videoUrl },
                             colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("PLAY") }
                     }
                     Text("Episodes", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -247,7 +258,7 @@ fun SisoTvApp() {
                         Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(10.dp)).clickable {
                             if (episode.premium && !selectedShow!!.premium) message = "This episode requires premium access."
                             else if (episode.videoUrl.isBlank()) message = "Video source is not available yet."
-                            else selectedVideoUrl = episode.videoUrl
+                            else { nowPlayingId = episode.id; nowPlayingTitle = episode.title; selectedVideoUrl = episode.videoUrl }
                         }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(if (episode.episodeNumber > 0) "EPISODE ${episode.episodeNumber}" else "EPISODE", color = Red, fontSize = 10.sp)
@@ -449,13 +460,19 @@ fun SisoTvApp() {
 }
 
 @Composable
-private fun SisoVideoPlayer(url: String) {
+private fun SisoVideoPlayer(url: String, onProgress: (Long, Long) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val player = remember(url) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(url))
             prepare()
             playWhenReady = true
+        }
+    }
+    LaunchedEffect(player) {
+        while (true) {
+            if (player.isPlaying && player.duration > 0) onProgress(player.currentPosition.coerceAtLeast(0L), player.duration)
+            kotlinx.coroutines.delay(10000)
         }
     }
     DisposableEffect(player) {
