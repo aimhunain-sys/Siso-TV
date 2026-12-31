@@ -3,6 +3,9 @@ package com.sisotv.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,6 +25,10 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import android.view.ViewGroup
 
 private val Black = Color(0xFF090909)
 private val Panel = Color(0xFF191919)
@@ -35,6 +42,14 @@ class MainActivity : ComponentActivity() {
         setContent { SisoTvApp() }
     }
 }
+
+data class Episode(
+    val id: String = "",
+    val title: String = "",
+    val videoUrl: String = "",
+    val episodeNumber: Long = 0,
+    val premium: Boolean = false
+)
 
 data class Show(
     val id: String = "",
@@ -58,6 +73,9 @@ fun SisoTvApp() {
     var query by remember { mutableStateOf("") }
     var savedIds by remember { mutableStateOf(setOf<String>()) }
     var selectedShow by remember { mutableStateOf<Show?>(null) }
+    var episodes by remember { mutableStateOf(listOf<Episode>()) }
+    var selectedVideoUrl by remember { mutableStateOf<String?>(null) }
+    var loadingEpisodes by remember { mutableStateOf(false) }
     var shows by remember { mutableStateOf(listOf(
         Show("demo1", "Raat Ke Raaz", "Mohabbat, raaz aur ek aisa faisla jo sab kuch badal de.", tag = "LATEST"),
         Show("demo2", "Dil Ki Dastaan", "Ek dil, do raaste aur ankahee kahani.", tag = "TRENDING"),
@@ -82,6 +100,23 @@ fun SisoTvApp() {
             }
         } else {
             savedIds = emptySet()
+        }
+    }
+
+    LaunchedEffect(selectedShow?.id) {
+        val show = selectedShow
+        episodes = emptyList()
+        selectedVideoUrl = null
+        if (show != null && db != null && !show.id.startsWith("demo")) {
+            loadingEpisodes = true
+            db.collection("series").document(show.id).collection("episodes").get()
+                .addOnSuccessListener { result ->
+                    episodes = result.documents.mapNotNull { doc ->
+                        doc.toObject(Episode::class.java)?.copy(id = doc.id)
+                    }.sortedBy { it.episodeNumber }
+                    loadingEpisodes = false
+                }
+                .addOnFailureListener { loadingEpisodes = false; message = it.localizedMessage ?: "Could not load episodes" }
         }
     }
 
@@ -145,10 +180,33 @@ fun SisoTvApp() {
                     Text(selectedShow!!.desc, color = Muted)
                     Spacer(Modifier.height(12.dp))
                     Text(if (selectedShow!!.premium) "PREMIUM TITLE" else "AVAILABLE", color = Red, fontWeight = FontWeight.Bold)
-                    Text("Episode playback will be connected when an authorised video URL is added in the content database.", color = Muted)
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
                     Button(onClick = { toggleSaved(selectedShow!!) }, colors = ButtonDefaults.buttonColors(containerColor = Red)) {
                         Text(if (selectedShow!!.id in savedIds) "REMOVE FROM MY LIST" else "ADD TO MY LIST")
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    if (selectedVideoUrl != null) {
+                        Text("NOW PLAYING", color = Red, fontWeight = FontWeight.Bold)
+                        SisoVideoPlayer(selectedVideoUrl!!)
+                    } else if (selectedShow!!.videoUrl.isNotBlank()) {
+                        Button(onClick = { selectedVideoUrl = selectedShow!!.videoUrl },
+                            colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("PLAY") }
+                    }
+                    Text("Episodes", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    if (loadingEpisodes) Text("Loading episodes…", color = Muted)
+                    if (episodes.isEmpty() && !loadingEpisodes) Text("No episodes added yet.", color = Muted)
+                    episodes.forEach { episode ->
+                        Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(10.dp)).clickable {
+                            if (episode.premium && !selectedShow!!.premium) message = "This episode requires premium access."
+                            else if (episode.videoUrl.isBlank()) message = "Video source is not available yet."
+                            else selectedVideoUrl = episode.videoUrl
+                        }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(if (episode.episodeNumber > 0) "EPISODE ${episode.episodeNumber}" else "EPISODE", color = Red, fontSize = 10.sp)
+                                Text(episode.title.ifBlank { "Untitled episode" }, color = White, fontWeight = FontWeight.SemiBold)
+                            }
+                            Text(if (episode.videoUrl.isBlank()) "SOON" else "▶ PLAY", color = Muted, fontSize = 11.sp)
+                        }
                     }
                 } else {
                     when (selectedTab) {
@@ -215,4 +273,32 @@ fun SisoTvApp() {
             }
         }
     }
+}
+
+@Composable
+private fun SisoVideoPlayer(url: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val player = remember(url) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(url))
+            prepare()
+            playWhenReady = true
+        }
+    }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    AndroidView(
+        factory = { ctx ->
+            PlayerView(ctx).apply {
+                this.player = player
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
+        },
+        update = { it.player = player },
+        modifier = Modifier.fillMaxWidth().height(220.dp)
+    )
 }
