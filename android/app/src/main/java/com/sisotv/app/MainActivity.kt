@@ -11,6 +11,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -483,6 +485,9 @@ fun SisoTvApp() {
                             }
                         }
                         else -> {
+                            Column(
+                                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                            ) {
                             Text("Profile", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                             Text(auth?.currentUser?.email ?: "SISO TV member", color = Muted)
                             Spacer(Modifier.height(12.dp))
@@ -616,6 +621,7 @@ fun SisoTvApp() {
                             Spacer(Modifier.height(12.dp))
                             Button(onClick = { auth?.signOut(); signedIn = false; selectedTab = "Home"; message = "Signed out" },
                                 colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("SIGN OUT") }
+                            }
                         }
                     }
                     Spacer(Modifier.height(12.dp))
