@@ -16,7 +16,6 @@ service cloud.firestore {
     match /series/{seriesId} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
-
       match /episodes/{episodeId} {
         allow read: if true;
         allow create, update, delete: if isAdmin();
@@ -27,6 +26,24 @@ service cloud.firestore {
       allow read, write: if isOwner(userId);
       match /myList/{seriesId} {
         allow read, write: if isOwner(userId);
+      }
+    }
+
+    match /supportThreads/{userId} {
+      allow create: if isOwner(userId) && request.resource.data.ownerUid == userId;
+      allow read: if isOwner(userId) || isAdmin();
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+      match /messages/{messageId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if (
+          isOwner(userId) && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.senderRole == 'user'
+        ) || (
+          isAdmin() && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.senderRole == 'admin'
+        );
+        allow update, delete: if false;
       }
     }
   }
