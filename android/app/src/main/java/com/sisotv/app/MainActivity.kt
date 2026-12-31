@@ -307,15 +307,21 @@ fun SisoTvApp() {
                                 }
                                 Button(onClick = {
                                     val number = adminEpisodeNumber.toLongOrNull()
-                                    if (adminEpisodeSeriesId.isBlank() || adminEpisodeTitle.isBlank() || number == null || adminEpisodeUrl.isBlank()) {
-                                        message = "Complete all episode fields with a valid number."; return@Button
+                                    if (adminEpisodeSeriesId.isBlank() || adminEpisodeTitle.isBlank() || number == null || adminEpisodeUrl.isBlank()) { message = "Complete all episode fields with a valid number."; return@Button }
+                                    val collection = db.collection("series").document(adminEpisodeSeriesId.trim()).collection("episodes")
+                                    val data = mapOf("title" to adminEpisodeTitle.trim(), "episodeNumber" to number, "videoUrl" to adminEpisodeUrl.trim(), "premium" to adminEpisodePremium)
+                                    val target = editingEpisodeId
+                                    if (target == null) {
+                                        collection.add(data).addOnSuccessListener {
+                                            message = "Episode added"; adminEpisodeTitle = ""; adminEpisodeUrl = ""; adminEpisodePremium = false
+                                            collection.get().addOnSuccessListener { result -> adminEpisodes = result.documents.mapNotNull { d -> d.toObject(Episode::class.java)?.copy(id = d.id) }.sortedBy { it.episodeNumber } }
+                                        }.addOnFailureListener { message = it.localizedMessage ?: "Episode save failed" }
+                                    } else {
+                                        collection.document(target).set(data).addOnSuccessListener {
+                                            message = "Episode updated"; editingEpisodeId = null; adminEpisodeTitle = ""; adminEpisodeUrl = ""; adminEpisodePremium = false
+                                            collection.get().addOnSuccessListener { result -> adminEpisodes = result.documents.mapNotNull { d -> d.toObject(Episode::class.java)?.copy(id = d.id) }.sortedBy { it.episodeNumber } }
+                                        }.addOnFailureListener { message = it.localizedMessage ?: "Episode update failed" }
                                     }
-                                    db.collection("series").document(adminEpisodeSeriesId.trim()).collection("episodes").add(mapOf(
-                                        "title" to adminEpisodeTitle.trim(), "episodeNumber" to number,
-                                        "videoUrl" to adminEpisodeUrl.trim(), "premium" to adminEpisodePremium
-                                    )).addOnSuccessListener {
-                                        message = "Episode added"; adminEpisodeTitle = ""; adminEpisodeUrl = ""; adminEpisodePremium = false
-                                    }.addOnFailureListener { message = it.localizedMessage ?: "Episode save failed" }
                                 }, colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text(if (editingEpisodeId == null) "SAVE EPISODE" else "UPDATE EPISODE") }
                                 TextButton(onClick = {
                                     if (adminEpisodeSeriesId.isBlank()) { message = "Enter series document ID first."; return@TextButton }
