@@ -257,7 +257,7 @@ fun SisoTvApp() {
                         }
                         "My List" -> {
                             Text("My List", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                            Text("Your saved titles on this device", color = Muted)
+                            Text("Your saved titles synced to your account", color = Muted)
                         }
                         else -> {
                             Text("Profile", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -315,7 +315,29 @@ fun SisoTvApp() {
                                 }
                                 Spacer(Modifier.height(14.dp))
                                 Text("Add episode", color = White, fontWeight = FontWeight.SemiBold)
-                                OutlinedTextField(adminEpisodeSeriesId, { adminEpisodeSeriesId = it }, label = { Text("Series document ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                var seriesMenuExpanded by remember { mutableStateOf(false) }
+                                val selectedAdminSeries = shows.firstOrNull { it.id == adminEpisodeSeriesId }
+                                Box(Modifier.fillMaxWidth()) {
+                                    OutlinedButton(onClick = { seriesMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                        Text(selectedAdminSeries?.title ?: "SELECT SERIES FOR EPISODES", color = White)
+                                    }
+                                    DropdownMenu(expanded = seriesMenuExpanded, onDismissRequest = { seriesMenuExpanded = false }) {
+                                        shows.filterNot { it.id.startsWith("demo") }.forEach { seriesItem ->
+                                            DropdownMenuItem(
+                                                text = { Text(seriesItem.title) },
+                                                onClick = {
+                                                    adminEpisodeSeriesId = seriesItem.id
+                                                    adminEpisodes = emptyList()
+                                                    editingEpisodeId = null
+                                                    adminEpisodeTitle = ""
+                                                    adminEpisodeUrl = ""
+                                                    adminEpisodePremium = false
+                                                    seriesMenuExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
                                 OutlinedTextField(adminEpisodeTitle, { adminEpisodeTitle = it }, label = { Text("Episode title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(adminEpisodeNumber, { adminEpisodeNumber = it }, label = { Text("Episode number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(adminEpisodeUrl, { adminEpisodeUrl = it }, label = { Text("Authorised video URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
