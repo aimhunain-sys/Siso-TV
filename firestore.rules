@@ -2,14 +2,32 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    // Add the Firebase Authentication UID of the owner/admin below.
-    function isAdmin() { return signedIn() && request.auth.uid == "REPLACE_WITH_ADMIN_UID"; }
+    function isOwner(userId) { return signedIn() && request.auth.uid == userId; }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    match /admins/{adminId} {
+      allow read: if isOwner(adminId);
+      allow write: if false;
+    }
+
     match /series/{seriesId} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
+
+      match /episodes/{episodeId} {
+        allow read: if true;
+        allow create, update, delete: if isAdmin();
+      }
     }
+
     match /users/{userId} {
-      allow read, write: if signedIn() && request.auth.uid == userId;
+      allow read, write: if isOwner(userId);
+      match /myList/{seriesId} {
+        allow read, write: if isOwner(userId);
+      }
     }
   }
 }
