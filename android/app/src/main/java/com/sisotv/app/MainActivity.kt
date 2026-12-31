@@ -248,20 +248,47 @@ fun SisoTvApp() {
                                 OutlinedTextField(adminDesc, { adminDesc = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(adminTag, { adminTag = it }, label = { Text("Category / tag") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(adminPoster, { adminPoster = it }, label = { Text("Poster image URL (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = adminSeriesPremium, onCheckedChange = { adminSeriesPremium = it })
+                                    Text("Premium series", color = White)
+                                }
                                 Button(onClick = {
                                     if (adminTitle.isBlank()) { message = "Series title is required."; return@Button }
-                                    db.collection("series").add(mapOf(
-                                        "title" to adminTitle.trim(), "desc" to adminDesc.trim(),
-                                        "tag" to adminTag.trim().ifBlank { "LATEST" },
-                                        "posterUrl" to adminPoster.trim(), "videoUrl" to "", "premium" to false
-                                    )).addOnSuccessListener {
-                                        message = "Series added"
-                                        adminTitle = ""; adminDesc = ""; adminPoster = ""
-                                        db.collection("series").get().addOnSuccessListener { result ->
-                                            shows = result.documents.mapNotNull { doc -> doc.toObject(Show::class.java)?.copy(id = doc.id) }
-                                        }
-                                    }.addOnFailureListener { message = it.localizedMessage ?: "Series save failed" }
-                                }, colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("SAVE SERIES") }
+                                    val data = mapOf("title" to adminTitle.trim(), "desc" to adminDesc.trim(),
+                                        "tag" to adminTag.trim().ifBlank { "LATEST" }, "posterUrl" to adminPoster.trim(),
+                                        "videoUrl" to "", "premium" to adminSeriesPremium)
+                                    val id = editingSeriesId
+                                    if (id == null) {
+                                        db.collection("series").add(data).addOnSuccessListener {
+                                            message = "Series added"; adminTitle = ""; adminDesc = ""; adminPoster = ""; adminSeriesPremium = false
+                                            db.collection("series").get().addOnSuccessListener { result ->
+                                                shows = result.documents.mapNotNull { doc -> doc.toObject(Show::class.java)?.copy(id = doc.id) }
+                                            }
+                                        }.addOnFailureListener { message = it.localizedMessage ?: "Series save failed" }
+                                    } else {
+                                        db.collection("series").document(id).set(data).addOnSuccessListener {
+                                            message = "Series updated"; editingSeriesId = null; adminTitle = ""; adminDesc = ""; adminPoster = ""; adminSeriesPremium = false
+                                            db.collection("series").get().addOnSuccessListener { result ->
+                                                shows = result.documents.mapNotNull { doc -> doc.toObject(Show::class.java)?.copy(id = doc.id) }
+                                            }
+                                        }.addOnFailureListener { message = it.localizedMessage ?: "Series update failed" }
+                                    }
+                                }, colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text(if (editingSeriesId == null) "SAVE SERIES" else "UPDATE SERIES") }
+                                Text("Manage series", color = White, fontWeight = FontWeight.SemiBold)
+                                shows.filterNot { it.id.startsWith("demo") }.forEach { item ->
+                                    Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(8.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(item.title, color = White, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = {
+                                            editingSeriesId = item.id; adminTitle = item.title; adminDesc = item.desc
+                                            adminTag = item.tag; adminPoster = item.posterUrl; adminSeriesPremium = item.premium
+                                        }) { Text("EDIT", color = Red) }
+                                        TextButton(onClick = {
+                                            db.collection("series").document(item.id).delete().addOnSuccessListener {
+                                                shows = shows.filterNot { it.id == item.id }; message = "Series deleted"
+                                            }.addOnFailureListener { message = it.localizedMessage ?: "Delete failed" }
+                                        }) { Text("DELETE", color = Red) }
+                                    }
+                                }
                                 Spacer(Modifier.height(14.dp))
                                 Text("Add episode", color = White, fontWeight = FontWeight.SemiBold)
                                 OutlinedTextField(adminEpisodeSeriesId, { adminEpisodeSeriesId = it }, label = { Text("Series document ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
