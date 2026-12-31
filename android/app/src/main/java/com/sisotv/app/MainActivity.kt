@@ -1,6 +1,9 @@
 package com.sisotv.app
 
 import android.os.Bundle
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.viewinterop.AndroidView
@@ -25,6 +28,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.storage.FirebaseStorage
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -66,6 +70,17 @@ data class Show(
 fun SisoTvApp() {
     val auth = remember { runCatching { FirebaseAuth.getInstance() }.getOrNull() }
     val db = remember { runCatching { FirebaseFirestore.getInstance() }.getOrNull() }
+    val posterPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            uploadingPoster = true
+            val ref = FirebaseStorage.getInstance().reference.child("posters/${System.currentTimeMillis()}.jpg")
+            ref.putFile(uri).continueWithTask { task ->
+                if (!task.isSuccessful) throw (task.exception ?: Exception("Poster upload failed"))
+                ref.downloadUrl
+            }.addOnSuccessListener { url -> adminPoster = url.toString(); message = "Poster uploaded"; uploadingPoster = false }
+                .addOnFailureListener { error -> message = error.localizedMessage ?: "Poster upload failed"; uploadingPoster = false }
+        }
+    }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("Sign in to continue") }
@@ -82,6 +97,7 @@ fun SisoTvApp() {
     var adminDesc by remember { mutableStateOf("") }
     var adminTag by remember { mutableStateOf("LATEST") }
     var adminPoster by remember { mutableStateOf("") }
+    var uploadingPoster by remember { mutableStateOf(false) }
     var adminEpisodeSeriesId by remember { mutableStateOf("") }
     var adminEpisodeTitle by remember { mutableStateOf("") }
     var adminEpisodeUrl by remember { mutableStateOf("") }
@@ -254,6 +270,8 @@ fun SisoTvApp() {
                                 OutlinedTextField(adminDesc, { adminDesc = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(adminTag, { adminTag = it }, label = { Text("Category / tag") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(adminPoster, { adminPoster = it }, label = { Text("Poster image URL (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Button(onClick = { posterPicker.launch("image/*") }, enabled = !uploadingPoster, colors = ButtonDefaults.buttonColors(containerColor = Panel)) { Text(if (uploadingPoster) "UPLOADING POSTER..." else "CHOOSE POSTER FROM GALLERY") }
+                                if (adminPoster.isNotBlank()) AsyncImage(model = adminPoster, contentDescription = "Selected poster preview", modifier = Modifier.fillMaxWidth().height(120.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(checked = adminSeriesPremium, onCheckedChange = { adminSeriesPremium = it })
                                     Text("Premium series", color = White)
