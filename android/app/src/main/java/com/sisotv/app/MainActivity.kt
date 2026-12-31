@@ -77,6 +77,16 @@ data class WatchProgress(
     val positionMs: Long = 0, val durationMs: Long = 0, val updatedAt: Long = 0
 )
 
+data class SupportMessage(
+    val id: String = "", val senderUid: String = "", val senderRole: String = "user",
+    val text: String = "", val createdAt: Long = 0
+)
+
+data class SupportThread(
+    val uid: String = "", val email: String = "", val lastMessage: String = "",
+    val updatedAt: Long = 0
+)
+
 @Composable
 fun SisoTvApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -138,6 +148,11 @@ fun SisoTvApp() {
     var editingSeriesId by remember { mutableStateOf<String?>(null) }
     var adminEpisodes by remember { mutableStateOf(listOf<Episode>()) }
     var editingEpisodeId by remember { mutableStateOf<String?>(null) }
+    var supportInput by remember { mutableStateOf("") }
+    var supportMessages by remember { mutableStateOf(listOf<SupportMessage>()) }
+    var supportThreads by remember { mutableStateOf(listOf<SupportThread>()) }
+    var selectedSupportUid by remember { mutableStateOf<String?>(null) }
+    var sendingSupportMessage by remember { mutableStateOf(false) }
     val posterPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             uploadingPoster = true
@@ -181,6 +196,37 @@ fun SisoTvApp() {
             }
         } else {
             savedIds = emptySet()
+        }
+    }
+
+    val supportTargetUid = if (isAdmin) selectedSupportUid else auth?.currentUser?.uid
+
+    DisposableEffect(selectedTab, signedIn, isAdmin, db) {
+        if (selectedTab == "Support" && signedIn && isAdmin && db != null) {
+            val registration = db.collection("supportThreads").addSnapshotListener { snapshot, error ->
+                if (error != null) message = error.localizedMessage ?: "Could not load support inbox"
+                else if (snapshot != null) supportThreads = snapshot.documents.map { doc ->
+                    SupportThread(doc.id, doc.getString("email") ?: "SISO TV user",
+                        doc.getString("lastMessage") ?: "", doc.getLong("updatedAt") ?: 0L)
+                }.sortedByDescending { it.updatedAt }
+            }
+            onDispose { registration.remove() }
+        } else onDispose { }
+    }
+
+    DisposableEffect(selectedTab, signedIn, supportTargetUid, db) {
+        if (selectedTab == "Support" && signedIn && supportTargetUid != null && db != null) {
+            val registration = db.collection("supportThreads").document(supportTargetUid)
+                .collection("messages").addSnapshotListener { snapshot, error ->
+                    if (error != null) message = error.localizedMessage ?: "Could not load chat messages"
+                    else if (snapshot != null) supportMessages = snapshot.documents.mapNotNull { doc ->
+                        doc.toObject(SupportMessage::class.java)?.copy(id = doc.id)
+                    }.sortedBy { it.createdAt }
+                }
+            onDispose { registration.remove() }
+        } else {
+            supportMessages = emptyList()
+            onDispose { }
         }
     }
 
@@ -358,6 +404,84 @@ fun SisoTvApp() {
                             Text("My List", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                             Text("Your saved titles synced to your account", color = Muted)
                         }
+                        "Support" -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Help & Support", color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.weight(1f))
+                                if (isAdmin && selectedSupportUid != null) {
+                                    TextButton(onClick = { selectedSupportUid = null }) { Text("INBOX", color = Red) }
+                                }
+                            }
+                            if (isAdmin && selectedSupportUid == null) {
+                                Text("Select a customer conversation", color = Muted)
+                                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(supportThreads, key = { it.uid }) { thread ->
+                                        Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(10.dp))
+                                            .clickable { selectedSupportUid = thread.uid }.padding(14.dp)) {
+                                            Text(thread.email, color = White, fontWeight = FontWeight.SemiBold)
+                                            Text(thread.lastMessage, color = Muted, fontSize = 13.sp, maxLines = 2)
+                                        }
+                                    }
+                                    if (supportThreads.isEmpty()) item { Text("No support messages yet.", color = Muted) }
+                                }
+                            } else {
+                                Text(if (isAdmin) "Customer conversation" else "Our team usually replies as soon as possible.",
+                                    color = Muted, fontSize = 12.sp)
+                                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(supportMessages, key = { it.id }) { chat ->
+                                        Row(Modifier.fillMaxWidth(),
+                                            horizontalArrangement = if (chat.senderRole == "admin") Arrangement.Start else Arrangement.End) {
+                                            Column(Modifier.widthIn(max = 290.dp).background(
+                                                if (chat.senderRole == "admin") Panel else Color(0xFF382020),
+                                                RoundedCornerShape(12.dp)).padding(12.dp)) {
+                                                Text(if (chat.senderRole == "admin") "SISO TV SUPPORT" else "YOU",
+                                                    color = Red, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                                Text(chat.text, color = White)
+                                            }
+                                        }
+                                    }
+                                    if (supportMessages.isEmpty()) item {
+                                        Text("Assalam-o-Alaikum! SISO TV Support mein khush aamdeed. Apna sawal yahan bhejein.",
+                                            color = Muted)
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(supportInput, { supportInput = it },
+                                        placeholder = { Text("Type your message...") },
+                                        modifier = Modifier.weight(1f), maxLines = 3)
+                                    Spacer(Modifier.width(8.dp))
+                                    Button(enabled = supportInput.isNotBlank() && !sendingSupportMessage &&
+                                        supportTargetUid != null && db != null,
+                                        onClick = {
+                                            val uid = supportTargetUid ?: return@Button
+                                            val currentUid = auth?.currentUser?.uid ?: return@Button
+                                            val body = supportInput.trim()
+                                            if (body.isBlank()) return@Button
+                                            sendingSupportMessage = true
+                                            val thread = db!!.collection("supportThreads").document(uid)
+                                            val role = if (isAdmin) "admin" else "user"
+                                            val now = System.currentTimeMillis()
+                                            val data = mapOf("senderUid" to currentUid, "senderRole" to role,
+                                                "text" to body, "createdAt" to now)
+                                            val threadData = mapOf("ownerUid" to uid,
+                                                "email" to (if (isAdmin) supportThreads.firstOrNull { it.uid == uid }?.email ?: "SISO TV user"
+                                                    else auth.currentUser?.email ?: "SISO TV user"),
+                                                "lastMessage" to body, "updatedAt" to now)
+                                            thread.set(threadData, com.google.firebase.firestore.SetOptions.merge())
+                                                .continueWithTask { task ->
+                                                    if (!task.isSuccessful) throw (task.exception ?: Exception("Could not open support thread"))
+                                                    thread.collection("messages").add(data)
+                                                }.addOnSuccessListener {
+                                                    supportInput = ""; sendingSupportMessage = false
+                                                }.addOnFailureListener { error ->
+                                                    message = error.localizedMessage ?: "Message could not be sent"
+                                                    sendingSupportMessage = false
+                                                }
+                                        }, colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("SEND") }
+                                }
+                            }
+                        }
                         else -> {
                             Text("Profile", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                             Text(auth?.currentUser?.email ?: "SISO TV member", color = Muted)
@@ -484,6 +608,10 @@ fun SisoTvApp() {
                                 }
                             } else {
                                 Text("Admin tools are not enabled for this account.", color = Muted, fontSize = 12.sp)
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            OutlinedButton(onClick = { selectedSupportUid = null; selectedTab = "Support" }, modifier = Modifier.fillMaxWidth()) {
+                                Text("HELP & SUPPORT CHAT", color = White)
                             }
                             Spacer(Modifier.height(12.dp))
                             Button(onClick = { auth?.signOut(); signedIn = false; selectedTab = "Home"; message = "Signed out" },
