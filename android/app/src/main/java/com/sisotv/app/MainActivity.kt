@@ -34,6 +34,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import android.view.ViewGroup
+import androidx.activity.result.ActivityResult
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
+import com.google.firebase.auth.GoogleAuthProvider
 
 private val Black = Color(0xFF090909)
 private val Panel = Color(0xFF191919)
@@ -85,6 +90,31 @@ fun SisoTvApp() {
                 ref.downloadUrl
             }.addOnSuccessListener { url -> adminPoster = url.toString(); message = "Poster uploaded"; uploadingPoster = false }
                 .addOnFailureListener { error -> message = error.localizedMessage ?: "Poster upload failed"; uploadingPoster = false }
+        }
+    }
+    val googleSignInClient = remember {
+        val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(getString(com.sisotv.app.R.string.default_web_client_id))
+            .requestEmail()
+            .build()
+        GoogleSignIn.getClient(this, options)
+    }
+    val googleSignInLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result: ActivityResult ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+            try {
+                val account = task.getResult(ApiException::class.java)
+                val credential = GoogleAuthProvider.getCredential(account.idToken, null)
+                auth?.signInWithCredential(credential)
+                    ?.addOnSuccessListener { signedIn = true; message = "Signed in with Google" }
+                    ?.addOnFailureListener { message = it.localizedMessage ?: "Google sign-in failed" }
+            } catch (error: ApiException) {
+                message = error.localizedMessage ?: "Google sign-in cancelled or failed"
+            }
+        } else {
+            message = "Google sign-in cancelled"
         }
     }
     var email by remember { mutableStateOf("") }
@@ -234,6 +264,10 @@ fun SisoTvApp() {
                         .addOnSuccessListener { signedIn = true; message = "Account created" }
                         .addOnFailureListener { message = it.localizedMessage ?: "Sign-up failed" }
                 }, modifier = Modifier.fillMaxWidth()) { Text("CREATE ACCOUNT", color = White) }
+                OutlinedButton(
+                    onClick = { googleSignInLauncher.launch(googleSignInClient.signInIntent) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("CONTINUE WITH GOOGLE", color = White) }
             } else {
                 if (selectedShow != null) {
                     TextButton(onClick = { selectedShow = null }) { Text("‹ BACK", color = Red) }
